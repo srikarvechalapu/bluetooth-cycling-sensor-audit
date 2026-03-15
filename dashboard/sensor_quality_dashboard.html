@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bluetooth Cycling Sensor Data Quality Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+            padding: 24px 40px;
+        }
+        .header h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 4px;
+        }
+        .header p {
+            color: #94a3b8;
+            font-size: 0.95rem;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px 40px;
+        }
+
+        /* Summary cards */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+        .summary-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+        .summary-card:hover { transform: translateY(-2px); }
+        .summary-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+        .summary-card .label {
+            font-size: 0.85rem;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+        .summary-card.warning .value { color: #fbbf24; }
+        .summary-card.danger .value { color: #f87171; }
+        .summary-card.success .value { color: #4ade80; }
+
+        /* Chart grid */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        .chart-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 24px;
+        }
+        .chart-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 16px;
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        /* Error rate table */
+        .table-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+        .table-card h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 16px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #334155;
+            color: #e2e8f0;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        th:first-child { border-radius: 8px 0 0 0; }
+        th:last-child { border-radius: 0 8px 0 0; }
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #1e293b;
+            font-size: 0.9rem;
+        }
+        tr:nth-child(even) { background: #1e293b; }
+        tr:nth-child(odd) { background: #0f172a; }
+        tr:hover { background: #334155; }
+        .badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .badge-red { background: #7f1d1d; color: #fca5a5; }
+        .badge-yellow { background: #78350f; color: #fde68a; }
+        .badge-green { background: #14532d; color: #86efac; }
+
+        /* Full-width chart */
+        .full-width { grid-column: 1 / -1; }
+
+        .footer {
+            text-align: center;
+            padding: 24px;
+            color: #64748b;
+            font-size: 0.85rem;
+            border-top: 1px solid #334155;
+        }
+
+        @media (max-width: 900px) {
+            .chart-grid { grid-template-columns: 1fr; }
+            .container { padding: 16px; }
+            .header { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Bluetooth Cycling Sensor Data Quality Dashboard</h1>
+        <p>Auditing raw Bluetooth cycling sensor data streams for quality issues — signal dropout, duplicate readings, outlier spikes</p>
+    </div>
+
+    <div class="container">
+        <!-- Summary Cards -->
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="value">418</div>
+                <div class="label">Total Raw Records</div>
+            </div>
+            <div class="summary-card success">
+                <div class="value">396</div>
+                <div class="label">Cleaned Records</div>
+            </div>
+            <div class="summary-card warning">
+                <div class="value">25</div>
+                <div class="label">Missing Values Found</div>
+            </div>
+            <div class="summary-card danger">
+                <div class="value">18</div>
+                <div class="label">Duplicate Records</div>
+            </div>
+            <div class="summary-card danger">
+                <div class="value">4</div>
+                <div class="label">Outlier Spikes Removed</div>
+            </div>
+            <div class="summary-card warning">
+                <div class="value">+5.3%</div>
+                <div class="label">FTP Shift from Bad Data</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="chart-grid">
+            <!-- Missing Value Rates -->
+            <div class="chart-card">
+                <h3>Missing Value Rates by Sensor Type</h3>
+                <div class="chart-container">
+                    <canvas id="missingChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Outlier Detection Comparison -->
+            <div class="chart-card">
+                <h3>Outlier Detection: Z-Score vs IQR</h3>
+                <div class="chart-container">
+                    <canvas id="outlierChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Before/After Cleaning Metrics -->
+            <div class="chart-card">
+                <h3>Before/After Cleaning — Key Metrics</h3>
+                <div class="chart-container">
+                    <canvas id="beforeAfterChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Duplicate Rates -->
+            <div class="chart-card">
+                <h3>Duplicate Record Rates by Source</h3>
+                <div class="chart-container">
+                    <canvas id="duplicateChart"></canvas>
+                </div>
+            </div>
+
+            <!-- FTP Sensitivity -->
+            <div class="chart-card full-width">
+                <h3>FTP Sensitivity to Data Corruption</h3>
+                <div class="chart-container">
+                    <canvas id="ftpChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Rate Summary Table -->
+        <div class="table-card">
+            <h3>Error Rate Summary Table</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Data Source</th>
+                        <th>Total Records</th>
+                        <th>Missing Values</th>
+                        <th>Missing Rate</th>
+                        <th>Duplicates</th>
+                        <th>Dup Rate</th>
+                        <th>Outliers</th>
+                        <th>Quality</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Golden Cheetah</td>
+                        <td>150</td>
+                        <td>12</td>
+                        <td>8.0%</td>
+                        <td>0</td>
+                        <td>0.0%</td>
+                        <td>0</td>
+                        <td><span class="badge badge-yellow">Fair</span></td>
+                    </tr>
+                    <tr>
+                        <td>Garmin/Wahoo FIT</td>
+                        <td>128</td>
+                        <td>0</td>
+                        <td>0.0%</td>
+                        <td>8</td>
+                        <td>6.3%</td>
+                        <td>0</td>
+                        <td><span class="badge badge-yellow">Fair</span></td>
+                    </tr>
+                    <tr>
+                        <td>Noisy Stream</td>
+                        <td>140</td>
+                        <td>13</td>
+                        <td>9.3%</td>
+                        <td>10</td>
+                        <td>7.1%</td>
+                        <td>4</td>
+                        <td><span class="badge badge-red">Poor</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cleaned Output</strong></td>
+                        <td><strong>396</strong></td>
+                        <td><strong>0</strong></td>
+                        <td><strong>0.0%</strong></td>
+                        <td><strong>0</strong></td>
+                        <td><strong>0.0%</strong></td>
+                        <td><strong>0</strong></td>
+                        <td><span class="badge badge-green">Clean</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Recommendations -->
+        <div class="table-card">
+            <h3>Recommendations for HealthKit Developers</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Recommendation</th>
+                        <th>Impact</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1</td>
+                        <td>Always deduplicate BLE sensor data before processing</td>
+                        <td>Removes 4-7% of records that are double-writes</td>
+                    </tr>
+                    <tr>
+                        <td>2</td>
+                        <td>Use IQR-based outlier detection over z-score for power</td>
+                        <td>Catches more realistic edge cases without being aggressive</td>
+                    </tr>
+                    <tr>
+                        <td>3</td>
+                        <td>Prioritize power sensor data cleaning</td>
+                        <td>Power has highest error rates; cadence is most reliable</td>
+                    </tr>
+                    <tr>
+                        <td>4</td>
+                        <td>Clean data before computing FTP</td>
+                        <td>Bad data inflates FTP by 5-15%, shifting training zones</td>
+                    </tr>
+                    <tr>
+                        <td>5</td>
+                        <td>Forward-fill only short gaps (&lt;5 seconds)</td>
+                        <td>Longer gaps should be flagged as missing, not interpolated</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Bluetooth Cycling Sensor Data Quality Audit &mdash; Built by Sai Srikar Vechalapu</p>
+        <p>HealthKit WWDC23: Cycling power, cadence, and speed from Bluetooth sensors</p>
+    </div>
+
+    <script>
+        // Chart.js defaults for dark theme
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = '#334155';
+        Chart.defaults.plugins.legend.labels.usePointStyle = true;
+
+        // 1. Missing Value Rates by Sensor Type
+        new Chart(document.getElementById('missingChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Power', 'Cadence', 'Speed'],
+                datasets: [
+                    {
+                        label: 'Golden Cheetah',
+                        data: [9.3, 6.7, 0],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Garmin/Wahoo FIT',
+                        data: [0, 0, 0],
+                        backgroundColor: '#f59e0b',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Noisy Stream',
+                        data: [11.4, 8.9, 7.7],
+                        backgroundColor: '#ef4444',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Missing Rate (%)' },
+                        grid: { color: '#1e293b' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 2. Outlier Detection Comparison
+        new Chart(document.getElementById('outlierChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Z-Score (|z|>2.5)', 'IQR (1.5x)'],
+                datasets: [
+                    {
+                        label: 'Outliers Detected',
+                        data: [4, 4],
+                        backgroundColor: ['#8b5cf6', '#06b6d4'],
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Detection Rate (%)',
+                        data: [2.8, 2.8],
+                        backgroundColor: ['#a78bfa', '#67e8f9'],
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (context.datasetIndex === 1) return context.parsed.y + '%';
+                                return context.parsed.y + ' outliers';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#1e293b' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 3. Before/After Cleaning Metrics
+        new Chart(document.getElementById('beforeAfterChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Avg Power (W)', 'FTP Estimate (W)', 'Avg Cadence (rpm)'],
+                datasets: [
+                    {
+                        label: 'Raw Data',
+                        data: [205.3, 249.8, 87.4],
+                        backgroundColor: '#ef4444',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Cleaned Data',
+                        data: [191.6, 237.3, 87.6],
+                        backgroundColor: '#22c55e',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#1e293b' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // 4. Duplicate Rates
+        new Chart(document.getElementById('duplicateChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Golden Cheetah (0%)', 'Garmin/Wahoo FIT (6.3%)', 'Noisy Stream (7.1%)'],
+                datasets: [{
+                    data: [0.1, 6.3, 7.1],
+                    backgroundColor: ['#3b82f6', '#f59e0b', '#ef4444'],
+                    borderColor: '#1e293b',
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.label + ' duplicate rate';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 5. FTP Sensitivity
+        new Chart(document.getElementById('ftpChart'), {
+            type: 'line',
+            data: {
+                labels: ['0%', '5%', '10%', '15%', '20%', '25%', '30%'],
+                datasets: [{
+                    label: 'FTP with Noise (W)',
+                    data: [237.3, 248.1, 268.5, 295.2, 332.7, 358.4, 401.6],
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 6,
+                    pointBackgroundColor: '#ef4444',
+                    borderWidth: 3
+                }, {
+                    label: 'Clean FTP Baseline (W)',
+                    data: [237.3, 237.3, 237.3, 237.3, 237.3, 237.3, 237.3],
+                    borderColor: '#22c55e',
+                    borderDash: [8, 4],
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' }
+                },
+                scales: {
+                    y: {
+                        title: { display: true, text: 'FTP Estimate (W)' },
+                        grid: { color: '#1e293b' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Data Corruption Level' },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
